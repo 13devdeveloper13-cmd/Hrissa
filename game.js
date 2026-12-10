@@ -183,7 +183,7 @@
   }
   function slipperY(s) { return s.baseY + Math.sin(s.t * 6) * (s.high ? 4 : 2); }
   function slipperBox(s) { return { x: s.x - 20, y: slipperY(s) - 8, w: 40, h: 16 }; }
-  function canBox(c) { return { x: c.x - 12, y: c.y - 14, w: 24, h: 28 }; }
+  function canBox(c) { return { x: c.x - 13, y: c.y - 18, w: 26, h: 36 }; }
   const hit = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 
   function finishRun(won) {
@@ -349,15 +349,37 @@
     drawCan(x, GROUND_Y - dh - 30, 1.4, 0);
   }
 
+  // Cartoon harissa canette (generic, no brand): yellow label, red peppers, pull-tab lid.
   function drawCan(x, y, s = 1, t = 0) {
-    ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
-    const wob = Math.sin(t * 4) * 2; ctx.translate(0, wob);
-    ctx.fillStyle = '#e8262b'; ctx.fillRect(-9, -12, 18, 24);
-    ctx.fillStyle = '#bfc5cc'; ctx.beginPath(); ctx.ellipse(0, -12, 9, 3, 0, 0, 7); ctx.fill();
-    ctx.fillStyle = '#9aa1a8'; ctx.beginPath(); ctx.ellipse(0, 12, 9, 3, 0, 0, Math.PI); ctx.fill();
-    ctx.fillStyle = '#f2c230'; ctx.fillRect(-9, -4, 18, 8);
-    ctx.fillStyle = '#e8262b'; ctx.beginPath(); ctx.ellipse(0, 0, 3, 2.5, 0, 0, 7); ctx.fill();   // tiny pepper on the label
-    ctx.fillStyle = 'rgba(255,255,255,0.4)'; ctx.fillRect(-6, -10, 3, 20);
+    ctx.save(); ctx.translate(x, y + Math.sin(t * 4) * 2); ctx.scale(s, s);
+    const OUT = '#3a2614', w = 11, top = -14, bot = 14;
+    ctx.lineWidth = 2; ctx.strokeStyle = OUT; ctx.lineJoin = 'round';
+    // body
+    ctx.fillStyle = '#ffc928';
+    ctx.beginPath(); ctx.moveTo(-w, top); ctx.lineTo(-w, bot); ctx.ellipse(0, bot, w, 3.5, 0, Math.PI, 0, true); ctx.lineTo(w, top); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    // metal rims
+    ctx.fillStyle = '#c9ced4';
+    ctx.beginPath(); ctx.ellipse(0, bot, w, 3.5, 0, 0, Math.PI); ctx.lineTo(-w, bot - 3); ctx.ellipse(0, bot - 3, w, 3.5, 0, Math.PI, 0, true); ctx.closePath(); ctx.fill(); ctx.stroke();
+    // red band
+    ctx.fillStyle = '#e8262b'; ctx.fillRect(-w + 1, top + 5, 2 * w - 2, 4);
+    // peppers on the label
+    for (const [px, rot] of [[-5, 0.5], [0, 0], [5, -0.5]]) {
+      ctx.save(); ctx.translate(px, 3); ctx.rotate(rot);
+      ctx.fillStyle = '#d81e24';
+      ctx.beginPath(); ctx.ellipse(0, 0, 2.6, 6, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = '#3e9b3a'; ctx.fillRect(-1, -7.5, 2, 2.5);
+      ctx.restore();
+    }
+    // shine
+    ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fillRect(-w + 3, top + 2, 2.5, 24);
+    // lid with pull-tab ring
+    ctx.fillStyle = '#dfe3e8';
+    ctx.beginPath(); ctx.ellipse(0, top, w, 4, 0, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#8e959c'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.ellipse(0, top, w - 3, 2.6, 0, 0, 7); ctx.stroke();
+    ctx.strokeStyle = OUT; ctx.lineWidth = 1.6; ctx.fillStyle = '#b8bec5';
+    ctx.beginPath(); ctx.ellipse(-2, top, 4, 1.8, 0, 0, 7); ctx.fill(); ctx.stroke();
     ctx.restore();
   }
 

@@ -2,6 +2,6 @@
 
 One-finger runner starring Felfel, a small red chili pepper.
 
-Current module: **M0 - Skeleton** (portrait screen, ground, Felfel, tap to jump).
+Current module: **M1 - Core run** (auto-run, double jump, slide, Mama's slipper, game over, restart).
 
-Play: https://13devdeveloper13-cmd.github.io/hrissa/
+Play: https://13devdeveloper13-cmd.github.io/Hrissa/

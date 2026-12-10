@@ -1,4 +1,4 @@
-// Hrissa - M1 core run: auto-run, double jump, slide, Mama's slipper, game over, restart.
+// Hrissa - M1 core run + menu & language (M1.5): auto-run, double jump, slide, Mama's slipper, game over, restart.
 (() => {
   const W = 360, H = 640;            // logical portrait size (9:16)
   const GROUND_Y = 520;              // top of the ground
@@ -26,9 +26,62 @@
   window.addEventListener('resize', resize);
   resize();
 
+  // ---------- languages ----------
+  const LANGS = {
+    tn: { name: 'Tounsi', rtl: false,
+      play: 'Al3ab', language: 'El-logha', back: 'Arja3',
+      hintJump: 'Enzel = naggez  ·  Enzel marrtin = naggez marrtin', hintSlide: 'Es7eb louta = tza7la9',
+      gameOver: 'Khsert', gameOverSub: '', restart: '3awed men jdid' },
+    ar: { name: 'العربية', rtl: true,
+      play: 'العب', language: 'اللغة', back: 'رجوع',
+      hintJump: 'اضغط = اقفز  ·  اضغط مرتين = قفزة مزدوجة', hintSlide: 'اسحب للأسفل = انزلق',
+      gameOver: 'انتهت اللعبة', gameOverSub: 'أصابك شبشب ماما!', restart: 'أعد من جديد' },
+    fr: { name: 'Français', rtl: false,
+      play: 'Jouer', language: 'Langue', back: 'Retour',
+      hintJump: 'Touche = saut  ·  Deux touches = double saut', hintSlide: 'Glisse vers le bas = glissade',
+      gameOver: 'Perdu !', gameOverSub: 'La claquette de Maman t\'a eu !', restart: 'Rejouer' },
+    en: { name: 'English', rtl: false,
+      play: 'Play', language: 'Language', back: 'Back',
+      hintJump: 'Tap = jump  ·  Tap twice = double jump', hintSlide: 'Swipe down = slide',
+      gameOver: 'Game over', gameOverSub: "Mama's slipper got you!", restart: 'Restart' },
+  };
+  // Derja in Arabic script, ready if the founder prefers it:
+  // play 'العب', language 'اللغة', back 'ارجع', hintJump 'انزل = نقّز · انزل مرّتين = نقّز مرّتين',
+  // hintSlide 'اسحب لوطة = تزحلق', gameOver 'خسرت', restart 'عاود من جديد'
+  const LANG_ORDER = ['tn', 'ar', 'fr', 'en'];
+  let lang = 'tn';
+  try { const saved = localStorage.getItem('hrissa.lang'); if (LANGS[saved]) lang = saved; } catch (e) {}
+  const T = () => LANGS[lang];
+  function setLang(code) { lang = code; try { localStorage.setItem('hrissa.lang', code); } catch (e) {} }
+
+  // ---------- buttons ----------
+  let buttons = [];
+  function button(label, y, action, opts = {}) {
+    const w = opts.w || 220, h = opts.h || 56, x = W / 2 - w / 2;
+    buttons.push({ x, y, w, h, action });
+    ctx.fillStyle = opts.color || '#e8262b';
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, h / 2) : ctx.rect(x, y, w, h); ctx.fill();
+    if (opts.selected) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; ctx.stroke(); }
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 24px system-ui, sans-serif'; ctx.textAlign = 'center';
+    ctx.direction = opts.rtl ? 'rtl' : 'ltr';
+    ctx.fillText(label, W / 2, y + h / 2 + 8);
+    ctx.direction = 'ltr';
+  }
+  function toLogical(e) {
+    const r = canvas.getBoundingClientRect();
+    return { x: (e.clientX - r.left) / scale, y: (e.clientY - r.top) / scale };
+  }
+  function pressButton(e) {
+    const p = toLogical(e);
+    for (const b of buttons) if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h) { b.action(); return true; }
+    return false;
+  }
+
   // ---------- state ----------
   let state, felfel, slippers, spawnIn, worldX, overTime, runTime;
+  let screen = 'menu';               // menu | lang | game
   function reset() {
+    screen = 'game';
     state = 'play';
     felfel = { x: 100, y: GROUND_Y, vy: 0, onGround: true, jumps: 0, slide: 0, squash: 0, fastDrop: false };
     slippers = [];
@@ -38,6 +91,7 @@
     overTime = 0;
   }
   reset();
+  screen = 'menu';
 
   // ---------- actions ----------
   function jump() {
@@ -60,7 +114,8 @@
   let touch = null;
   canvas.addEventListener('pointerdown', e => {
     e.preventDefault();
-    if (state === 'over') { if (overTime > 0.4) reset(); return; }
+    if (screen !== 'game') { pressButton(e); return; }
+    if (state === 'over') { if (overTime > 0.4) pressButton(e); return; }
     touch = { id: e.pointerId, y: e.clientY, swiped: false };
   });
   canvas.addEventListener('pointermove', e => {
@@ -75,6 +130,7 @@
   canvas.addEventListener('pointerup', endTouch);
   canvas.addEventListener('pointercancel', () => { touch = null; });
   window.addEventListener('keydown', e => {
+    if (screen !== 'game') { if (screen === 'menu' && (e.code === 'Space' || e.code === 'Enter')) reset(); return; }
     if (state === 'over' && (e.code === 'Space' || e.code === 'Enter')) { if (overTime > 0.4) reset(); return; }
     if (e.code === 'Space' || e.code === 'ArrowUp') jump();
     if (e.code === 'ArrowDown') slide();
@@ -106,6 +162,7 @@
 
   // ---------- update ----------
   function update(dt) {
+    if (screen !== 'game') { worldX += RUN_SPEED * 0.4 * dt; runTime += dt; return; }
     if (state === 'over') { overTime += dt; return; }
     runTime += dt;
     worldX += RUN_SPEED * dt;
@@ -233,26 +290,48 @@
   function drawHint() {
     if (runTime > 6) return;
     ctx.fillStyle = 'rgba(60,30,20,0.8)';
-    ctx.font = 'bold 18px system-ui, sans-serif';
+    ctx.font = 'bold 16px system-ui, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('Tap = jump  ·  Tap twice = double jump', W / 2, 585);
-    ctx.fillText('Swipe down = slide', W / 2, 610);
+    ctx.direction = T().rtl ? 'rtl' : 'ltr';
+    const lines = [...T().hintJump.split('·').map(t => t.trim()), T().hintSlide];
+    lines.forEach((t, i) => ctx.fillText(t, W / 2, 568 + i * 24));
+    ctx.direction = 'ltr';
   }
 
   function drawGameOver() {
     ctx.fillStyle = 'rgba(40,15,10,0.55)'; ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = '#fff';
     ctx.textAlign = 'center';
+    ctx.direction = T().rtl ? 'rtl' : 'ltr';
     ctx.font = 'bold 40px system-ui, sans-serif';
-    ctx.fillText('Game over', W / 2, 230);
+    ctx.fillText(T().gameOver, W / 2, 230);
     ctx.font = '18px system-ui, sans-serif';
-    ctx.fillText("Mama's slipper got you!", W / 2, 262);
-    // restart button
-    ctx.fillStyle = '#e8262b';
-    const bx = W / 2 - 90, by = 300, bw = 180, bh = 56;
-    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(bx, by, bw, bh, 28) : ctx.rect(bx, by, bw, bh); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.font = 'bold 24px system-ui, sans-serif';
-    ctx.fillText('Restart', W / 2, by + 36);
+    if (T().gameOverSub) ctx.fillText(T().gameOverSub, W / 2, 262);
+    ctx.direction = 'ltr';
+    button(T().restart, 300, reset, { w: 240, rtl: T().rtl });
+  }
+
+  function drawTitle() {
+    ctx.fillStyle = '#e8262b'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 6;
+    ctx.font = 'bold 64px system-ui, sans-serif'; ctx.textAlign = 'center';
+    ctx.strokeText('Hrissa', W / 2, 150); ctx.fillText('Hrissa', W / 2, 150);
+    ctx.fillStyle = '#7a3a1a'; ctx.font = 'italic 18px system-ui, sans-serif';
+    ctx.fillText('Small but spicy', W / 2, 182);
+  }
+  function drawMenu() {
+    drawTitle();
+    button(T().play, 250, reset, { rtl: T().rtl });
+    button(T().language + ' : ' + T().name, 322, () => { screen = 'lang'; }, { color: '#c4561f', rtl: T().rtl, w: 260 });
+  }
+  function drawLang() {
+    drawTitle();
+    let y = 220;
+    for (const code of LANG_ORDER) {
+      const L = LANGS[code];
+      button(L.name, y, () => { setLang(code); }, { color: code === lang ? '#e8262b' : '#c4561f', selected: code === lang, rtl: L.rtl, h: 50 });
+      y += 60;
+    }
+    button(T().back, y + 14, () => { screen = 'menu'; }, { color: '#7a3a1a', rtl: T().rtl, h: 50, w: 180 });
   }
 
   // ---------- loop ----------
@@ -262,12 +341,15 @@
     update(dt);
     drawBackground();
     for (const s of slippers) drawSlipper(s);
-    drawFelfel();
-    if (state === 'play') drawHint(); else drawGameOver();
+    buttons = [];
+    if (screen !== 'lang') drawFelfel();
+    if (screen === 'menu') drawMenu();
+    else if (screen === 'lang') drawLang();
+    else if (state === 'play') drawHint(); else drawGameOver();
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
 
   // test hook (used for automated checks only)
-  window.__hrissa = { get state() { return state; }, get felfel() { return felfel; }, get slippers() { return slippers; } };
+  window.__hrissa = { get screen() { return screen; }, get lang() { return lang; }, get state() { return state; }, get felfel() { return felfel; }, get slippers() { return slippers; } };
 })();

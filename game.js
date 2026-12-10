@@ -1,4 +1,4 @@
-// Hrissa - M2: level 1 (Tunisian street), harissa canettes, score, house at the finish.
+// Hrissa - M3: stars, level map, juice, flag language picker. M2: level 1 (Tunisian street), harissa canettes, score, house at the finish.
 // Built on M1 (run, double jump, slide, Mama's slipper) and M1.5 (menu & language).
 (() => {
   const W = 360, H = 640;            // logical portrait size (9:16)
@@ -35,25 +35,29 @@
       play: 'Al3ab', language: 'El-logha', back: 'Arja3',
       hintJump: 'Enzel = naggez  ·  Enzel marrtin = naggez marrtin', hintSlide: 'Es7eb louta = tza7la9',
       gameOver: 'Khsert', gameOverSub: '', restart: '3awed men jdid',
-      levelName: 'Niveau 1 : Nhaj Nabeul', levelDone: 'Wsolt!', levelDoneSub: 'Felfel l9a eddar',
+      levels: 'El-niveauet', locked: 'Msakker', soon: '9riban', level2: 'Niveau 2 : El-Mdina', unlockNeed: 'Lezmek',
+      levelName: 'Niveau 1 : Nhaj Nabeul', level1: 'Niveau 1 : Nhaj Nabeul', levelDone: 'Wsolt!', levelDoneSub: 'Felfel l9a eddar',
       score: 'Score', best: 'A7sen score', newBest: 'Score jdid!', replay: '3awed', menu: 'Menu' },
     ar: { name: 'العربية', rtl: true,
       play: 'العب', language: 'اللغة', back: 'رجوع',
       hintJump: 'اضغط = اقفز  ·  اضغط مرتين = قفزة مزدوجة', hintSlide: 'اسحب للأسفل = انزلق',
       gameOver: 'انتهت اللعبة', gameOverSub: 'أصابك شبشب ماما!', restart: 'أعد من جديد',
-      levelName: 'المستوى 1 : شوارع نابل', levelDone: 'وصلت!', levelDoneSub: 'فلفل وجد الدار',
+      levels: 'المستويات', locked: 'مقفل', soon: 'قريبا', level2: 'المستوى 2 : المدينة', unlockNeed: 'تحتاج',
+      levelName: 'المستوى 1 : شوارع نابل', level1: 'المستوى 1 : شوارع نابل', levelDone: 'وصلت!', levelDoneSub: 'فلفل وجد الدار',
       score: 'النقاط', best: 'أفضل نتيجة', newBest: 'رقم قياسي جديد!', replay: 'أعد', menu: 'القائمة' },
     fr: { name: 'Français', rtl: false,
       play: 'Jouer', language: 'Langue', back: 'Retour',
       hintJump: 'Touche = saut  ·  Deux touches = double saut', hintSlide: 'Glisse vers le bas = glissade',
       gameOver: 'Perdu !', gameOverSub: 'La claquette de Maman t\'a eu !', restart: 'Rejouer',
-      levelName: 'Niveau 1 : Les rues de Nabeul', levelDone: 'Arrivé !', levelDoneSub: 'Felfel a trouvé la maison',
+      levels: 'Niveaux', locked: 'Verrouillé', soon: 'Bientôt', level2: 'Niveau 2 : La médina', unlockNeed: 'Il faut',
+      levelName: 'Niveau 1 : Les rues de Nabeul', level1: 'Niveau 1 : Les rues de Nabeul', levelDone: 'Arrivé !', levelDoneSub: 'Felfel a trouvé la maison',
       score: 'Score', best: 'Meilleur score', newBest: 'Nouveau record !', replay: 'Rejouer', menu: 'Menu' },
     en: { name: 'English', rtl: false,
       play: 'Play', language: 'Language', back: 'Back',
       hintJump: 'Tap = jump  ·  Tap twice = double jump', hintSlide: 'Swipe down = slide',
       gameOver: 'Game over', gameOverSub: "Mama's slipper got you!", restart: 'Restart',
-      levelName: 'Level 1: Nabeul streets', levelDone: 'You made it!', levelDoneSub: 'Felfel found the house',
+      levels: 'Levels', locked: 'Locked', soon: 'Coming soon', level2: 'Level 2: The medina', unlockNeed: 'Need',
+      levelName: 'Level 1: Nabeul streets', level1: 'Level 1: Nabeul streets', levelDone: 'You made it!', levelDoneSub: 'Felfel found the house',
       score: 'Score', best: 'Best', newBest: 'New best!', replay: 'Replay', menu: 'Menu' },
   };
   // Derja in Arabic script, ready if the founder prefers it:
@@ -115,14 +119,87 @@
     return false;
   }
 
+  // ---------- saved progress ----------
+  const UNLOCK_L2 = 60;                // canettes needed to unlock level 2
+  let totalCans = parseInt(store.get('hrissa.totalCans') || '0', 10);
+  let bestStars = parseInt(store.get('hrissa.stars.1') || '0', 10);
+  function starsFor(n) { const r = n / LEVEL_CANS; return r >= 0.9 ? 3 : r >= 0.6 ? 2 : 1; }
+
+  // ---------- juice: particles + shake ----------
+  let particles = [], shake = 0, flash = 0;
+  function dust(x, y, n = 4) {
+    for (let i = 0; i < n; i++) particles.push({ kind: 'dust', x: x + (Math.random() - 0.5) * 20, y: y - 2, vx: -60 - Math.random() * 80, vy: -30 - Math.random() * 40, t: 0, life: 0.45, r: 4 + Math.random() * 4 });
+  }
+  function sparkle(x, y) {
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; particles.push({ kind: 'spark', x, y, vx: Math.cos(a) * 110, vy: Math.sin(a) * 110, t: 0, life: 0.4, r: 3 }); }
+  }
+  function updateParticles(dt) {
+    for (const q of particles) { q.t += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vy += (q.kind === 'dust' ? -20 : 200) * dt; }
+    particles = particles.filter(q => q.t < q.life);
+    shake = Math.max(0, shake - dt); flash = Math.max(0, flash - dt * 3);
+  }
+  function drawParticles() {
+    for (const q of particles) {
+      const a = 1 - q.t / q.life;
+      ctx.globalAlpha = a;
+      if (q.kind === 'dust') { ctx.fillStyle = '#b89a70'; ctx.beginPath(); ctx.arc(q.x, q.y, q.r * (1 + q.t * 2), 0, 7); ctx.fill(); }
+      else { ctx.fillStyle = '#ffd34d'; drawStar(q.x, q.y, q.r * 2, q.r); }
+    }
+    ctx.globalAlpha = 1;
+  }
+  function drawStar(x, y, R, r) {
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r : R; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+    ctx.closePath(); ctx.fill();
+  }
+
+  // ---------- flags (drawn in code, no image files needed) ----------
+  function drawFlag(code, x, y, w, h) {
+    ctx.save();
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, 5) : ctx.rect(x, y, w, h); ctx.clip();
+    if (code === 'tn') {
+      ctx.fillStyle = '#e70013'; ctx.fillRect(x, y, w, h);
+      const cx = x + w / 2, cy = y + h / 2, R = h * 0.26;
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.fill();
+      ctx.fillStyle = '#e70013'; ctx.beginPath(); ctx.arc(cx, cy, R * 0.75, 0, 7); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(cx + R * 0.2, cy, R * 0.62, 0, 7); ctx.fill();
+      ctx.fillStyle = '#e70013'; ctx.save(); ctx.translate(cx + R * 0.15, cy); ctx.rotate(-0.3); drawStar(0, 0, R * 0.45, R * 0.18); ctx.restore();
+    } else if (code === 'ar') {
+      ctx.fillStyle = '#006c35'; ctx.fillRect(x, y, w, h);
+      ctx.fillStyle = '#fff'; ctx.font = 'bold ' + Math.round(h * 0.22) + 'px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.direction = 'rtl';
+      ctx.fillText('لا إله إلا الله محمد رسول الله', x + w / 2, y + h * 0.48, w * 0.8);
+      ctx.direction = 'ltr';
+      ctx.fillRect(x + w * 0.25, y + h * 0.66, w * 0.48, h * 0.05);
+      ctx.fillRect(x + w * 0.7, y + h * 0.62, w * 0.03, h * 0.13);
+    } else if (code === 'en') {
+      ctx.fillStyle = '#012169'; ctx.fillRect(x, y, w, h);
+      ctx.lineCap = 'butt';
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = h * 0.2;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + w, y + h); ctx.moveTo(x + w, y); ctx.lineTo(x, y + h); ctx.stroke();
+      ctx.strokeStyle = '#c8102e'; ctx.lineWidth = h * 0.07;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + w, y + h); ctx.moveTo(x + w, y); ctx.lineTo(x, y + h); ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.fillRect(x + w / 2 - h * 0.17, y, h * 0.34, h); ctx.fillRect(x, y + h / 2 - h * 0.17, w, h * 0.34);
+      ctx.fillStyle = '#c8102e'; ctx.fillRect(x + w / 2 - h * 0.1, y, h * 0.2, h); ctx.fillRect(x, y + h / 2 - h * 0.1, w, h * 0.2);
+    } else if (code === 'fr') {
+      ctx.fillStyle = '#002395'; ctx.fillRect(x, y, w / 3, h);
+      ctx.fillStyle = '#fff'; ctx.fillRect(x + w / 3, y, w / 3, h);
+      ctx.fillStyle = '#ed2939'; ctx.fillRect(x + 2 * w / 3, y, w / 3 + 1, h);
+    }
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, 5) : ctx.rect(x, y, w, h); ctx.stroke();
+  }
+  function hitArea(x, y, w, h, action) { buttons.push({ x, y, w, h, action }); }
+
   // ---------- state ----------
-  let screen = 'menu';               // menu | lang | game
+  let screen = 'menu';               // menu | lang | map | game
+  let dustT = 0, earnedStars = 0;
   let state, felfel, slippers, cans, nextItem, worldX, endTime, runTime, canCount, score, best, newBest, popups;
   function reset() {
     screen = 'game';
     state = 'play';                  // play | over | win
     felfel = { x: FELFEL_X, y: GROUND_Y, vy: 0, onGround: true, jumps: 0, slide: 0, squash: 0, fastDrop: false };
-    slippers = []; cans = []; popups = [];
+    slippers = []; cans = []; popups = []; particles = []; shake = 0; flash = 0; dustT = 0; earnedStars = 0;
     nextItem = 0;
     worldX = 0; runTime = 0; endTime = 0;
     canCount = 0; score = 0; newBest = false;
@@ -130,7 +207,7 @@
   }
   reset();
   screen = 'menu';
-  function toMenu() { screen = 'menu'; }
+  function toMenu() { screen = 'map'; state = 'play'; felfel.slide = 0; felfel.squash = 0; }
 
   // ---------- actions ----------
   function jump() {
@@ -169,7 +246,7 @@
   canvas.addEventListener('pointercancel', () => { touch = null; });
   window.addEventListener('keydown', e => {
     const go = e.code === 'Space' || e.code === 'Enter';
-    if (screen !== 'game') { if (screen === 'menu' && go) reset(); return; }
+    if (screen !== 'game') { if (screen === 'menu' && go) screen = 'map'; else if (screen === 'map' && go) reset(); return; }
     if (state !== 'play') { if (go && endTime > 0.5) reset(); return; }
     if (e.code === 'Space' || e.code === 'ArrowUp') jump();
     if (e.code === 'ArrowDown') slide();
@@ -189,7 +266,11 @@
   function finishRun(won) {
     state = won ? 'win' : 'over';
     endTime = 0; touch = null;
+    totalCans += canCount; store.set('hrissa.totalCans', String(totalCans));
+    if (!won) { shake = 0.35; flash = 1; }
     if (won) {
+      earnedStars = starsFor(canCount);
+      if (earnedStars > bestStars) { bestStars = earnedStars; store.set('hrissa.stars.1', String(bestStars)); }
       score += 500;                                // finish bonus
       if (score > best) { best = score; newBest = true; store.set('hrissa.best.1', String(best)); }
     }
@@ -198,6 +279,7 @@
   // ---------- update ----------
   const houseScreenX = () => LEVEL.length - worldX + FELFEL_X;   // the house door sits at the end of the level
   function update(dt) {
+    updateParticles(dt);
     if (screen !== 'game') { worldX = (worldX + RUN_SPEED * 0.4 * dt) % 4000; runTime += dt; return; }
     if (state !== 'play') {
       endTime += dt;
@@ -215,12 +297,13 @@
       f.vy += GRAVITY * (f.fastDrop ? 2 : 1) * dt;
       f.y += f.vy * dt;
       if (f.y >= GROUND_Y) {
-        f.y = GROUND_Y; f.vy = 0; f.onGround = true; f.jumps = 0; f.squash = 0.22;
+        f.y = GROUND_Y; f.vy = 0; f.onGround = true; f.jumps = 0; f.squash = 0.22; dust(f.x, GROUND_Y, 6);
         if (f.fastDrop) { f.slide = SLIDE_TIME; f.fastDrop = false; }
       }
     }
     if (f.slide > 0) f.slide = Math.max(0, f.slide - dt);
     f.squash *= Math.pow(0.0005, dt);
+    if (f.onGround) { dustT -= dt; if (dustT <= 0) { dust(f.x - 10, GROUND_Y, f.slide > 0 ? 3 : 1); dustT = f.slide > 0 ? 0.05 : 0.14; } }
 
     // bring level items on screen when the street reaches them
     while (nextItem < LEVEL_ITEMS.length && LEVEL_ITEMS[nextItem].at <= worldX + W + 40) {
@@ -238,7 +321,7 @@
 
     const fb = felfelBox();
     for (const c of cans) {
-      if (hit(fb, canBox(c))) { c.got = true; canCount++; score += 10; popups.push({ x: c.x, y: c.y - 20, t: 0 }); }
+      if (hit(fb, canBox(c))) { c.got = true; canCount++; score += 10; popups.push({ x: c.x, y: c.y - 20, t: 0 }); sparkle(c.x, c.y); }
     }
     for (const s of slippers) {
       if (hit(fb, slipperBox(s))) { finishRun(false); return; }
@@ -495,6 +578,15 @@
     const sub = won ? T().levelDoneSub : T().gameOverSub;
     if (sub) ctx.fillText(sub, W / 2, 232);
     if (won) {
+      for (let i = 0; i < 3; i++) {
+        const appear = endTime - 1.6 - i * 0.35;
+        const on = i < earnedStars && appear > 0;
+        const sc = on ? Math.min(1, appear * 5) * (1 + Math.max(0, 0.3 - appear) ) : 1;
+        ctx.save(); ctx.translate(W / 2 + (i - 1) * 56, 128 - (i === 1 ? 10 : 0)); ctx.scale(sc, sc);
+        ctx.fillStyle = on ? '#ffd34d' : 'rgba(255,255,255,0.25)'; drawStar(0, 0, 24, 10);
+        if (on) { ctx.strokeStyle = '#c98a00'; ctx.lineWidth = 2; ctx.stroke(); }
+        ctx.restore();
+      }
       drawCan(W / 2 - 40, 272, 1.2);
       ctx.fillStyle = '#fff'; ctx.font = 'bold 24px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.direction = 'ltr';
       ctx.fillText(canCount + ' / ' + LEVEL_CANS, W / 2 - 22, 281);
@@ -518,18 +610,55 @@
   }
   function drawMenu() {
     drawTitle();
-    button(T().play, 250, reset, { rtl: T().rtl });
-    button(T().language + ' : ' + T().name, 322, () => { screen = 'lang'; }, { color: '#c4561f', rtl: T().rtl, w: 260 });
+    button(T().play, 260, () => { screen = 'map'; }, { rtl: T().rtl });
+    // small flag icon (top right) opens the language picker
+    drawFlag(lang, W - 66, 18, 48, 32);
+    hitArea(W - 76, 8, 68, 52, () => { screen = 'lang'; });
   }
   function drawLang() {
     drawTitle();
-    let y = 220;
-    for (const code of LANG_ORDER) {
+    LANG_ORDER.forEach((code, i) => {
       const L = LANGS[code];
-      button(L.name, y, () => { setLang(code); }, { color: code === lang ? '#e8262b' : '#c4561f', selected: code === lang, rtl: L.rtl, h: 50 });
-      y += 60;
+      const cx = i % 2 ? W / 2 + 75 : W / 2 - 75, y = 225 + Math.floor(i / 2) * 120;
+      const fw = 96, fh = 64, fx = cx - fw / 2;
+      if (code === lang) { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(fx - 6, y - 6, fw + 12, fh + 12, 9) : ctx.rect(fx - 6, y - 6, fw + 12, fh + 12); ctx.fill(); }
+      drawFlag(code, fx, y, fw, fh);
+      ctx.fillStyle = '#3a2614'; ctx.font = (code === lang ? 'bold ' : '') + '17px system-ui, sans-serif'; ctx.textAlign = 'center';
+      ctx.direction = L.rtl ? 'rtl' : 'ltr'; ctx.fillText(L.name, cx, y + fh + 26); ctx.direction = 'ltr';
+      hitArea(fx - 10, y - 10, fw + 20, fh + 46, () => setLang(code));
+    });
+    button(T().back, 480, () => { screen = 'menu'; }, { color: '#7a3a1a', rtl: T().rtl, h: 50, w: 180 });
+  }
+  function drawMap() {
+    ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#3a2614'; setText(32, true); ctx.fillText(T().levels, W / 2, 80); ctx.direction = 'ltr';
+    // total canettes
+    drawCan(W / 2 - 34, 118, 1);
+    ctx.fillStyle = '#3a2614'; ctx.font = 'bold 22px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.fillText(String(totalCans), W / 2 - 16, 126);
+    // level 1 card
+    card(160, '#e8262b', T().level1, true, bestStars, reset);
+    // level 2 card
+    const open2 = totalCans >= UNLOCK_L2;
+    card(290, open2 ? '#1f6fb5' : '#8d8579', T().level2, open2, 0, null, open2 ? T().soon : null, !open2);
+    button(T().back, 480, () => { screen = 'menu'; }, { color: '#7a3a1a', rtl: T().rtl, h: 50, w: 180 });
+  }
+  function card(y, color, title, open, stars, action, note, locked) {
+    const x = 30, w = W - 60, h = 104;
+    ctx.fillStyle = color; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, 18) : ctx.rect(x, y, w, h); ctx.fill();
+    ctx.fillStyle = '#fff'; setText(20, true); ctx.fillText(title, W / 2, y + 34, w - 20); ctx.direction = 'ltr';
+    if (locked) {
+      // padlock + canettes needed
+      ctx.fillStyle = '#fff'; ctx.fillRect(W / 2 - 70, y + 58, 22, 18);
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(W / 2 - 59, y + 58, 7, Math.PI, 0); ctx.stroke();
+      setText(18, false); ctx.fillText(T().unlockNeed, W / 2 - 4, y + 74); ctx.direction = 'ltr';
+      drawCan(W / 2 + 52, y + 68, 0.75);
+      ctx.font = 'bold 18px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.fillText(String(UNLOCK_L2), W / 2 + 64, y + 75);
+    } else if (note) {
+      setText(18, false); ctx.fillText(note, W / 2, y + 74); ctx.direction = 'ltr';
+    } else {
+      for (let i = 0; i < 3; i++) { ctx.fillStyle = i < stars ? '#ffd34d' : 'rgba(255,255,255,0.35)'; drawStar(W / 2 + (i - 1) * 40, y + 70, 15, 6.5); }
     }
-    button(T().back, y + 14, () => { screen = 'menu'; }, { color: '#7a3a1a', rtl: T().rtl, h: 50, w: 180 });
+    if (action) hitArea(x, y, w, h, action);
   }
 
   // ---------- loop ----------
@@ -538,16 +667,23 @@
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     update(dt);
     buttons = [];
+    ctx.save();
+    if (shake > 0) ctx.translate((Math.random() - 0.5) * 14 * shake / 0.35, (Math.random() - 0.5) * 14 * shake / 0.35);
     drawBackground();
     if (screen === 'game') {
       drawJeddaHouse();
       for (const c of cans) drawCan(c.x, c.y, 1, c.t);
       for (const s of slippers) drawSlipper(s);
+      drawParticles();
       drawFelfel();
+      ctx.restore();
+      if (flash > 0) { ctx.fillStyle = 'rgba(255,255,255,' + flash * 0.6 + ')'; ctx.fillRect(0, 0, W, H); }
       drawHUD();
       if (state === 'play') drawHint(); else drawEndScreen();
     } else {
+      ctx.restore();
       if (screen === 'menu') { felfel.x = FELFEL_X; felfel.y = GROUND_Y; drawFelfel(); drawMenu(); }
+      else if (screen === 'map') drawMap();
       else drawLang();
     }
     requestAnimationFrame(frame);
@@ -559,6 +695,6 @@
     get screen() { return screen; }, get lang() { return lang; }, get state() { return state; },
     get felfel() { return felfel; }, get slippers() { return slippers; }, get cans() { return cans; },
     get canCount() { return canCount; }, get score() { return score; }, get worldX() { return worldX; },
-    totalCans: LEVEL_CANS, start: () => reset(),
+    totalCans: LEVEL_CANS, get savedCans() { return totalCans; }, get stars() { return bestStars; }, start: () => reset(),
   };
 })();

@@ -1,7 +1,9 @@
 # Hrissa
 
-One-finger runner starring Felfel, a small red chili pepper.
+Speed + puzzle game starring Felfel, a small red chili pepper.
 
-Current module: **M3 - Stars, level map & juice** (3 stars per level, canettes unlock level 2, dust/sparkles/shake, flag language picker).
+Current module: **Zellige tiles race (prototype)**: tap Nabeul ceramic tiles to rotate them and build Felfel's road to Jedda's house before he gets there. Level 1 has 3 puzzles, each with 3 harissa canettes.
+
+The earlier runner version is in the git history (commit 486547b).
 
 Play: https://13devdeveloper13-cmd.github.io/Hrissa/
